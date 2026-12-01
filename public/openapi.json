@@ -1,0 +1,480 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Pay-per-visit booking service",
+    "version": "1.0.0",
+    "description": "Flexxd take-home. A member holds visit credits, books a visit at a venue, and redeems the code at the venue on arrival.\n\n**Try it out works against the running server.** Seed: `u1` Asha (1000 credits), `u2` Rohit (100, cannot afford either venue), `v1` Iron Yard Bandra (450 a visit, 2 a day), `v2` Flexxd Powai (300 a visit, 50 a day).\n\nDeliberate deviations from the brief and the known limits are in `ASSUMPTIONS.md` and `PRD.md`. The short version: a booking charges the venue's `pricePerVisit` rather than a flat credit, `dailyCapacity` is enforced, codes expire in 10 minutes, and `GET /users/:id` is unauthenticated and returns live codes."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "this server"
+    }
+  ],
+  "tags": [
+    {
+      "name": "bookings",
+      "description": "Book a visit and redeem the code"
+    },
+    {
+      "name": "users",
+      "description": "Credits and booking history"
+    }
+  ],
+  "paths": {
+    "/bookings": {
+      "post": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Book a visit",
+        "description": "Charges the venue's `pricePerVisit` in credits and returns a booking with a redemption code valid for 10 minutes.\n\nChecks run in this order: body, user, venue, **capacity, then credits** - capacity before credits, so a full venue never costs anyone a credit.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "userId",
+                  "venueId"
+                ],
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "example": "u1"
+                  },
+                  "venueId": {
+                    "type": "string",
+                    "example": "v1"
+                  }
+                }
+              },
+              "examples": {
+                "happy path": {
+                  "summary": "Asha books Iron Yard (450 credits)",
+                  "value": {
+                    "userId": "u1",
+                    "venueId": "v1"
+                  }
+                },
+                "cheaper venue": {
+                  "summary": "Asha books Powai (300 credits)",
+                  "value": {
+                    "userId": "u1",
+                    "venueId": "v2"
+                  }
+                },
+                "cannot afford": {
+                  "summary": "Rohit has 100, Powai costs 300 -> 409 INSUFFICIENT_CREDITS",
+                  "value": {
+                    "userId": "u2",
+                    "venueId": "v2"
+                  }
+                },
+                "unknown user": {
+                  "summary": "-> 404 USER_NOT_FOUND",
+                  "value": {
+                    "userId": "ghost",
+                    "venueId": "v1"
+                  }
+                },
+                "unknown venue": {
+                  "summary": "-> 404 VENUE_NOT_FOUND",
+                  "value": {
+                    "userId": "u1",
+                    "venueId": "ghost"
+                  }
+                },
+                "bad body": {
+                  "summary": "-> 400 BAD_REQUEST",
+                  "value": {
+                    "userId": "u1"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Booked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Booking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "userId or venueId missing or not a non-empty string",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "BAD_REQUEST",
+                  "message": "..."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such user (USER_NOT_FOUND) or venue (VENUE_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "USER_NOT_FOUND",
+                  "message": "..."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Venue at dailyCapacity today (VENUE_FULL), or credits below the venue's price (INSUFFICIENT_CREDITS)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "VENUE_FULL",
+                  "message": "..."
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body over 100 KB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "BODY_TOO_LARGE",
+                  "message": "..."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bookings/redeem": {
+      "post": {
+        "tags": [
+          "bookings"
+        ],
+        "summary": "Redeem a code at a venue",
+        "description": "Marks the booking redeemed and records **when** and **where**.\n\n`venueId` is required - the brief asks only for the code. Requiring the venue is the cheapest thing that makes a redemption answerable later.\n\nChecks run: body, code, already-redeemed, **expiry, then venue** - an expired code answers 410 without revealing which venue it was for.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "venueId"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "example": "a1b2c3d4e5f60718"
+                  },
+                  "venueId": {
+                    "type": "string",
+                    "example": "v1"
+                  }
+                }
+              },
+              "examples": {
+                "redeem": {
+                  "summary": "Paste a code from a booking",
+                  "value": {
+                    "code": "paste-a-real-code-here",
+                    "venueId": "v1"
+                  }
+                },
+                "wrong venue": {
+                  "summary": "Right code, wrong venue -> 422 WRONG_VENUE",
+                  "value": {
+                    "code": "paste-a-real-code-here",
+                    "venueId": "v2"
+                  }
+                },
+                "unknown code": {
+                  "summary": "-> 404 CODE_NOT_FOUND",
+                  "value": {
+                    "code": "deadbeefdeadbeef",
+                    "venueId": "v1"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Redeemed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Booking"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "code or venueId missing or not a non-empty string",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "BAD_REQUEST",
+                  "message": "..."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No booking with that code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "CODE_NOT_FOUND",
+                  "message": "..."
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already redeemed; the message names when and where",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "ALREADY_REDEEMED",
+                  "message": "..."
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "More than 10 minutes past createdAt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "CODE_EXPIRED",
+                  "message": "..."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The code was booked for a different venue",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "WRONG_VENUE",
+                  "message": "..."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{id}": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "A user with credits and every booking",
+        "description": "Bookings come back newest first, each with its status computed at read time - no timers, no background job.\n\n**Known hole:** no auth, and the response includes every live redemption code and the venue it is for. Anyone who guesses `u1` can redeem that user's visits.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "u1"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "USER_NOT_FOUND",
+                  "message": "..."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Liveness",
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Booking": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "b1"
+          },
+          "userId": {
+            "type": "string",
+            "example": "u1"
+          },
+          "venueId": {
+            "type": "string",
+            "description": "the venue it was booked FOR",
+            "example": "v1"
+          },
+          "code": {
+            "type": "string",
+            "description": "16 random hex chars",
+            "example": "a1b2c3d4e5f60718"
+          },
+          "creditsSpent": {
+            "type": "integer",
+            "description": "equals the venue's pricePerVisit",
+            "example": 450
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "redeemed",
+              "expired"
+            ],
+            "description": "computed at read time, never stored"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "createdAt + 10 minutes"
+          },
+          "redeemedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "redeemedVenueId": {
+            "type": "string",
+            "nullable": true,
+            "description": "where it was actually redeemed"
+          }
+        }
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "u1"
+          },
+          "name": {
+            "type": "string",
+            "example": "Asha Mehta"
+          },
+          "credits": {
+            "type": "integer",
+            "example": 1000
+          },
+          "bookings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Booking"
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "error",
+          "message"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "stable machine code",
+            "example": "VENUE_FULL"
+          },
+          "message": {
+            "type": "string",
+            "description": "human sentence"
+          }
+        }
+      }
+    }
+  }
+}

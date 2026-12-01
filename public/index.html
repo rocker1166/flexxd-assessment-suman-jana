@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pay-per-visit booking service</title>
+<link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui.css">
+<style>
+  :root { --ink:#101418; --muted:#5b6670; --line:#e3e7ea; --bg:#fbfcfd; --accent:#1f6feb; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:16px/1.55 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { padding:32px 24px 24px; border-bottom:1px solid var(--line); background:#fff; }
+  .wrap { max-width:1100px; margin:0 auto; }
+  h1 { margin:0 0 6px; font-size:26px; letter-spacing:-.01em; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  .cards { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); }
+  .card { border:1px solid var(--line); border-radius:10px; padding:12px 14px; background:#fff; }
+  .card h3 { margin:0 0 4px; font-size:12px; text-transform:uppercase; letter-spacing:.06em;
+             color:var(--muted); font-weight:600; }
+  .card p { margin:0; font-size:14px; }
+  code { font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;
+         background:#f2f4f6; padding:1px 5px; border-radius:4px; }
+  .note { margin:20px 0 0; padding:12px 14px; border-left:3px solid var(--accent);
+          background:#f4f8ff; font-size:14px; }
+  .note b { color:var(--accent); }
+  nav { margin-top:18px; font-size:14px; }
+  nav a { color:var(--accent); text-decoration:none; margin-right:16px; }
+  nav a:hover { text-decoration:underline; }
+  #swagger { max-width:1100px; margin:0 auto; }
+  .swagger-ui .topbar, .swagger-ui .info { display:none; }
+  .swagger-ui { padding-top:12px; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink:#e8ecef; --muted:#9aa5ae; --line:#2a3137; --bg:#14181b; }
+    body { background:var(--bg); }
+    header, .card { background:#1a1f23; }
+    code { background:#232a2f; }
+    .note { background:#17222f; }
+  }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Pay-per-visit booking service</h1>
+  <p class="sub">Members hold visit credits, book a visit at a venue, and redeem a code on arrival.
+     Flexxd take-home — Node + Express, in-memory store.</p>
+
+  <div class="cards">
+    <div class="card"><h3>Users</h3>
+      <p><code>u1</code> Asha — 1000 credits<br><code>u2</code> Rohit — 100 credits</p></div>
+    <div class="card"><h3>Venues</h3>
+      <p><code>v1</code> Iron Yard Bandra — 450 a visit, 2 a day<br>
+         <code>v2</code> Flexxd Powai — 300 a visit, 50 a day</p></div>
+    <div class="card"><h3>Rules worth knowing</h3>
+      <p>A booking charges the venue's price. Capacity is checked before the credit is spent.
+         Codes expire in 10 minutes.</p></div>
+    <div class="card"><h3>Try the rejections</h3>
+      <p>Rohit can't afford either venue. Book <code>v1</code> three times to hit
+         <code>VENUE_FULL</code>.</p></div>
+  </div>
+
+  <p class="note"><b>To redeem:</b> book a visit, copy the <code>code</code> from the response,
+     then paste it into <code>POST /bookings/redeem</code> with the same <code>venueId</code>.
+     Send a different venue to see <code>422 WRONG_VENUE</code>, or send it twice for
+     <code>409 ALREADY_REDEEMED</code>. Restarting the server wipes everything — the store is
+     in memory.</p>
+
+  <nav>
+    <a href="https://github.com/rocker1166/flexxd-assessment-suman-jana">Repo</a>
+    <a href="openapi.json">openapi.json</a>
+    <a href="/users/u1">GET /users/u1</a>
+    <a href="/health">/health</a>
+  </nav>
+</div></header>
+
+<div id="swagger"></div>
+
+<script src="https://unpkg.com/swagger-ui-dist@5.17.14/swagger-ui-bundle.js"></script>
+<script>
+  SwaggerUIBundle({
+    url: 'openapi.json',
+    dom_id: '#swagger',
+    deepLinking: true,
+    defaultModelsExpandDepth: 1,
+    docExpansion: 'list',
+    tryItOutEnabled: true,
+    displayRequestDuration: true,
+  });
+</script>
+</body>
+</html>

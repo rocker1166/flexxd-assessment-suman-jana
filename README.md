@@ -12,8 +12,20 @@ npm install
 npm test           # 51 tests, tagged with the requirement ids in REQUIREMENTS.md
 npm run demo       # 32 curl checks: happy path + every rejection, incl. expiry
 npm run verify     # both, the one command that proves the flow
-npm start          # http://localhost:3000
+npm start          # http://localhost:3000 -> Swagger UI
 ```
+
+## Clicking through it
+
+`npm start` then open **http://localhost:3000** — Swagger UI, generated from
+[public/openapi.json](public/openapi.json), with Try-it-out live against the running server.
+Every endpoint, every error code, and prefilled examples for each rejection (Rohit can't afford
+a venue; book `v1` three times for `VENUE_FULL`).
+
+To see a redemption: book a visit, copy the `code` out of the response, paste it into
+`POST /bookings/redeem` with the same `venueId`. A different venue gives `422`, sending it twice
+gives `409`.
+
 
 `npm run demo` starts and stops its own server and prints every request with its status, so it
 doubles as the walkthrough. It forces the code TTL to 1 second for the last section rather than

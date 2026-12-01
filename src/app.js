@@ -1,6 +1,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const path = require('node:path');
 const express = require('express');
 const { seed, CODE_TTL_MS } = require('./store');
 
@@ -26,6 +27,10 @@ function createApp({ now = Date.now, log = console.log } = {}) {
     res.status(status).json({ error, message });
   };
   const str = (v) => typeof v === 'string' && v.trim() !== '';
+
+  // Swagger UI at / — the whole API, clickable, for the walkthrough.
+  app.use(express.static(path.join(__dirname, '..', 'public')));
+  app.get('/docs', (_req, res) => res.redirect('/'));
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
 
