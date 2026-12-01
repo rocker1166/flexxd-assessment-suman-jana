@@ -24,6 +24,15 @@ Full reasoning in [PRD.md](PRD.md).
    rejection is logged with it. The point is to read the logs later and see *which* rule
    people hit — that's what tells us what to fix next.
 
+7. **"Today" means the UTC date.** Capacity resets at UTC midnight, which for a Mumbai venue
+   is 05:30 local. Bookings between midnight and 05:30 IST count against the previous day. The
+   honest fix is a timezone per venue; I left it as a stated assumption rather than guessing
+   one. Found by reviewing my own capacity logic, not by a test.
+8. **`GET /users/:id` is unauthenticated and returns live redemption codes.** Anyone who
+   guesses `u1` can read that user's codes and the venue each one is for, then redeem them.
+   Binding redemption to `venueId` does not help, because the same response gives the venue
+   away. This is the bearer-code problem at its worst and the first thing auth would fix.
+
 ## Status codes
 
 | Code | When |
@@ -32,7 +41,9 @@ Full reasoning in [PRD.md](PRD.md).
 | 404 | unknown user, venue, or redemption code |
 | 409 | not enough credits, venue full for today, code already redeemed |
 | 410 | code older than 10 minutes |
+| 413 | request body over 100 KB |
 | 422 | code presented at a venue it wasn't booked for |
+| 500 | unexpected failure (nothing known reaches this) |
 
 ## Smaller calls
 

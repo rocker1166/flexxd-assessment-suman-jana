@@ -9,8 +9,8 @@ Plain JavaScript, Node + Express, in-memory store. No database.
 
 ```bash
 npm install
-npm test           # 40 tests, one per requirement id in REQUIREMENTS.md
-npm run demo       # 24 curl checks: happy path + every rejection, incl. expiry
+npm test           # 51 tests, tagged with the requirement ids in REQUIREMENTS.md
+npm run demo       # 32 curl checks: happy path + every rejection, incl. expiry
 npm run verify     # both, the one command that proves the flow
 npm start          # http://localhost:3000
 ```
@@ -68,6 +68,11 @@ the door. Binding redemption to a `venueId` and stamping `redeemedAt` narrows it
 audit trail, but it doesn't close it — nothing here authenticates the venue, so a leaked code
 plus the right venue id still redeems.
 
+It's worse than that, and worth saying plainly: **`GET /users/:id` needs no auth and returns
+every live code along with the venue it's for.** Guess `u1` and you can redeem that user's
+visits. The `venueId` check buys nothing when the same response tells you the venue. Auth is
+the fix, and it's first on the list below.
+
 **The right fix is check-in, not a code.** The member scans a QR displayed at the venue (or
 venue staff scan the member's), the app sends the scan with the device's location, and the
 server only redeems when the location matches the venue and the QR is a short-lived rotating
@@ -82,6 +87,7 @@ Deliberate, not forgotten:
 - **Cancellations and refunds** — a credit is spent at booking and never returned.
 - **Persistence** — in-memory store; a real one needs a database and a transaction around the
   credit deduction.
-- **Auth** — no login, for either members or venue staff. Both endpoints trust the ids they're
-  given.
+- **Auth** — no login, for either members or venue staff. Every endpoint trusts the ids it's
+  given, and `GET /users/:id` leaks live codes to anyone. First thing I'd add.
+- **A venue timezone** — "today" is the UTC date, so capacity resets at 05:30 in Mumbai.
 - **QR + location check-in** — described above; the shape the real system should take.

@@ -136,6 +136,8 @@ computed status. `404 USER_NOT_FOUND`.
 |---|---|---|
 | L0 | **`dailyCapacity` and `pricePerVisit` both arrive unused.** Taking the brief literally leaves two fields that do nothing. | Enforce capacity (R3) and charge the price (R1). |
 | L1 | **Redemption is a bearer code.** Anyone holding the string redeems it, anywhere. | Bind redemption to `venueId` (R5), stamp when and where (R8). Narrows it; see §8 for the real fix. |
+| L7 | **`GET /users/:id` hands out live codes to anyone who guesses a user id**, including each code's venue — so L1's `venueId` binding buys nothing against this route. | Not closed. Needs auth (G3). Named here because an unclosed hole that is written down is worth more than one that isn't. |
+| L8 | **Malformed, non-JSON or oversize bodies** bypassed the error contract and answered with an HTML page, unlogged. | Error-handling middleware maps them to `400 BAD_JSON` / `413 BODY_TOO_LARGE` and logs them. Found by the blind review, not by my tests. |
 | L2 | **`dailyCapacity` has no endpoint.** A venue could be booked past its limit. | Enforce it (R3). |
 | L3 | **A leaked code lives forever.** | 10-minute expiry (R6) — the brief's bonus, and it's the thing that limits a leak's blast radius. |
 | L4 | **Capacity after deduction would burn credits.** Check order in a naive build spends the credit, then rejects. | Capacity before deduction. |
@@ -170,6 +172,7 @@ That's the honest limit of a bearer code, and it's the answer to give.
 | G2 | No cancellation or refund. A credit is spent at booking and never returned, even on expiry. | Out of scope; the user eats the cost of forgetting. |
 | G3 | No auth. Both endpoints trust the ids they're handed, so anyone can spend anyone's credits. | Out of scope. First thing I'd add. |
 | G4 | In-memory store. Restart wipes it, and the deduction isn't transactional. | Brief asks for in-memory. A real one needs a DB and a transaction (or atomic decrement) around R7. |
+| G6 | **"Today" is the UTC date**, so a Mumbai venue's capacity resets at 05:30 local. | Needs a timezone per venue. Stated in the code and in ASSUMPTIONS.md rather than guessed. |
 | G5 | Single-process only. Safe because Node runs one request at a time and these handlers are synchronous; two processes would double-spend. | Documented, not engineered around. |
 
 **The real fix for L1: check-in, not a code.** The member scans a QR displayed at the venue

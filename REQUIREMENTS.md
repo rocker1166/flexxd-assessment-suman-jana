@@ -29,4 +29,6 @@ name carries its id. Source: [PRD.md](PRD.md).
 | W022 | Capacity counts only that venue's bookings and only today's. |
 | W023 | Every error body is `{ error, message }` with the error code from the list above. |
 | W024 | `expiresAt` is exactly 10 minutes after `createdAt`. |
+| W026 | A malformed or non-JSON body returns `400` `BAD_JSON`, and an oversize body `413` `BODY_TOO_LARGE`, both in the standard error shape and both logged. |
+| W027 | Extra or prototype-shaped fields in a request body are ignored; a client cannot set its own `status` or grant itself credits. |
 | W025 | A redeemed booking stays redeemed after it would have expired, and an expired booking cannot be redeemed later. |

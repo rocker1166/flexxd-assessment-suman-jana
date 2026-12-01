@@ -42,5 +42,15 @@ at read time.
 |---|---|---|
 | 404 | `USER_NOT_FOUND` | no such user |
 
+## Bodies that never reach a handler
+
+| Status | error | When |
+|---|---|---|
+| 400 | `BAD_JSON` | body is not valid JSON |
+| 413 | `BODY_TOO_LARGE` | body over 100 KB |
+| 500 | `INTERNAL_ERROR` | unexpected failure |
+
+These go through the same error shape and the same log line as everything else.
+
 ## GET /health
 `200` → `{ ok: true }`
