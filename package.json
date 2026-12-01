@@ -1,0 +1,20 @@
+{
+  "name": "flexxd-assessment-suman-jana",
+  "version": "1.0.0",
+  "description": "Pay-per-visit booking service for a fitness app",
+  "main": "src/server.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/",
+    "demo": "./demo.sh",
+    "verify": "node --test test/ && ./demo.sh"
+  },
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
