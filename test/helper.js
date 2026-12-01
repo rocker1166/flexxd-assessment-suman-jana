@@ -21,7 +21,7 @@ async function start(startMs = Date.UTC(2026, 0, 15, 10, 0, 0)) {
   };
 
   return {
-    store, clock, logs,
+    store, clock, logs, base,
     book: (userId, venueId) => call('POST', '/bookings', { userId, venueId }),
     redeem: (code, venueId) => call('POST', '/bookings/redeem', { code, venueId }),
     user: (id) => call('GET', `/users/${id}`),

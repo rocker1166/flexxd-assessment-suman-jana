@@ -160,3 +160,45 @@ test('[W008] every rejection is logged with its error code, method and path', as
   assert.ok(s.logs.some((l) => l.includes('USER_NOT_FOUND') && l.includes('POST /bookings')),
     `logs were: ${s.logs.join(' | ')}`);
 });
+
+test('[W022] a booking just before and just after UTC midnight land on different days', async () => {
+  const s = await fresh(Date.UTC(2026, 0, 15, 23, 59, 30));
+  s.store.users.get('u1').credits = 10000;
+  await s.book('u1', 'v1');
+  await s.book('u1', 'v1');
+  assert.equal((await s.book('u1', 'v1')).body.error, 'VENUE_FULL');
+  s.clock.ms += 60 * 1000;                      // 00:00:30, a new UTC day
+  assert.equal((await s.book('u1', 'v1')).status, 201, 'capacity resets on the UTC day boundary');
+});
+
+test('[W022] two bookings inside the same UTC day always share a day, whatever the hour', async () => {
+  const s = await fresh(Date.UTC(2026, 0, 15, 0, 0, 1));
+  s.store.users.get('u1').credits = 10000;
+  await s.book('u1', 'v1');
+  s.clock.ms += 23 * 60 * 60 * 1000;            // same UTC date, 23 hours later
+  await s.book('u1', 'v1');
+  assert.equal((await s.book('u1', 'v1')).body.error, 'VENUE_FULL');
+});
+
+test('[W007] parallel bookings on the last affordable credits never over-spend', async () => {
+  const s = await fresh();
+  s.store.users.get('u1').credits = 600;        // exactly two v2 visits at 300
+  const results = await Promise.all(Array.from({ length: 8 }, () => s.book('u1', 'v2')));
+  const ok = results.filter((r) => r.status === 201);
+  assert.equal(ok.length, 2, 'exactly two may succeed');
+  assert.equal(s.store.users.get('u1').credits, 0);
+  assert.equal((await s.user('u1')).body.bookings.length, 2);
+});
+
+test('[W014] codes are unguessable: 200 codes, all distinct, all 16 hex chars', async () => {
+  const s = await fresh();
+  s.store.users.get('u1').credits = 10_000_000;
+  s.store.venues.get('v2').dailyCapacity = 1000;  // this test is about codes, not capacity
+  const codes = new Set();
+  for (let i = 0; i < 200; i++) {
+    const { code } = (await s.book('u1', 'v2')).body;
+    assert.match(code, /^[0-9a-f]{16}$/);
+    codes.add(code);
+  }
+  assert.equal(codes.size, 200);
+});

@@ -123,3 +123,19 @@ test('[W008] a failed redeem is logged with its code', async () => {
   assert.ok(s.logs.some((l) => l.includes('CODE_NOT_FOUND') && l.includes('/bookings/redeem')),
     s.logs.join(' | '));
 });
+
+test('[W004] parallel redeems of one code give exactly one success', async () => {
+  const s = await fresh();
+  const { body: booking } = await s.book('u1', 'v1');
+  const results = await Promise.all(Array.from({ length: 4 }, () => s.redeem(booking.code, 'v1')));
+  assert.equal(results.filter((r) => r.status === 200).length, 1);
+  assert.equal(results.filter((r) => r.body.error === 'ALREADY_REDEEMED').length, 3);
+});
+
+test('[W006] an expired code at the wrong venue answers 410, not 422', async () => {
+  const s = await fresh();
+  const { body: booking } = await s.book('u1', 'v1');
+  s.clock.ms += 30 * MINUTE;
+  assert.equal((await s.redeem(booking.code, 'v2')).body.error, 'CODE_EXPIRED',
+    'expiry is checked before the venue, on purpose: a dead code reveals nothing');
+});
