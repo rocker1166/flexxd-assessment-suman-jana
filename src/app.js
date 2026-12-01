@@ -4,6 +4,8 @@ const crypto = require('node:crypto');
 const express = require('express');
 const { seed, CODE_TTL_MS } = require('./store');
 
+// "Today" is the UTC date. A Mumbai venue's capacity therefore resets at 05:30 local, not
+// midnight. Real fix is a timezone per venue; assumption documented in ASSUMPTIONS.md.
 const dayKey = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 function statusOf(booking, nowMs) {
@@ -113,6 +115,21 @@ function createApp({ now = Date.now, log = console.log } = {}) {
   });
 
   app.use((req, res) => fail(res, req, 404, 'NOT_FOUND', 'No such route.'));
+
+  // express.json() throws before any handler runs, so without this a malformed or oversize
+  // body answers with Express's HTML page and never reaches the log. Every error must be
+  // {error, message} and every rejection must be logged.
+  app.use((err, req, res, _next) => {
+    if (err.type === 'entity.too.large') {
+      return fail(res, req, 413, 'BODY_TOO_LARGE', 'Request body is too large.');
+    }
+    if (err.status === 400 || err.type === 'entity.parse.failed') {
+      return fail(res, req, 400, 'BAD_JSON', 'Request body is not valid JSON.');
+    }
+    log(`[error] ${req.method} ${req.path} 500 ${err.stack || err}`);
+    return fail(res, req, 500, 'INTERNAL_ERROR', 'Something went wrong.');
+  });
+
   return { app, store };
 }
 
