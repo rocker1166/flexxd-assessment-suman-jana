@@ -3,3 +3,5 @@ node_modules/
 *.mov
 .DS_Store
 docs/*.pdf
+AGENTS.md
+CLAUDE.md
